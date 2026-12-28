@@ -1,13 +1,14 @@
 package com.phonecontrol.mcp
 
-/** Sunucu looksSensitive ile uyumlu sezgisel filtre; parola/OTP/kart benzeri metin. */
 object Sensitive {
     fun looksSensitive(text: String): Boolean {
-        if (Regex("""^\s*\d{4,8}\s*$""").containsMatchIn(text)) return true
-        if (Regex("""(sifre|parola|password|cvv|cvc|otp|dogrulama kodu|verification code)""", RegexOption.IGNORE_CASE)
-                .containsMatchIn(text)
+        if (Regex("""^\\s*\\d{4,8}\\s*$""").containsMatchIn(text)) return true
+        if (Regex(
+                """(sifre|parola|password|cvv|cvc|otp|dogrulama kodu|verification code|\u015Fifre|do\u011Frulama kodu)""",
+                RegexOption.IGNORE_CASE
+            ).containsMatchIn(text)
         ) return true
-        val matches = Regex("""\d(?:[ -]?\d){12,18}""").findAll(text)
+        val matches = Regex("""\\d(?:[ -]?\\d){12,18}""").findAll(text)
         for (m in matches) {
             val digits = m.value.filter { it.isDigit() }.map { it - '0' }.reversed()
             var sum = 0
