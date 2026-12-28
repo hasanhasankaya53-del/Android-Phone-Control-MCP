@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [termux]
+  pull_request:
+    branches: [termux]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Node server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Syntax check
+        run: |
+          node --check src/main.js
+          node --check src/app.js
+
+      - name: Run tests
+        run: npm test
+
+      - name: Smoke — createApp config validation
+        run: |
+          node --input-type=module -e "
+          import { createApp, looksSensitive } from './src/app.js';
+          if (!looksSensitive('4111 1111 1111 1111')) throw new Error('looksSensitive Luhn failed');
+          if (looksSensitive('merhaba')) throw new Error('looksSensitive false positive');
+          const app = createApp({
+            publicUrl: 'http://127.0.0.1:3000',
+            secret: 's'.repeat(32),
+            claudeCode: 'c'.repeat(16),
+            chatgptCode: 'g'.repeat(16),
+            pairCode: 'p'.repeat(16),
+          });
+          const res = await app.fetch(new Request('http://127.0.0.1:3000/health'));
+          const body = await res.json();
+          if (!body.ok) throw new Error('health not ok: ' + JSON.stringify(body));
+          console.log('smoke ok');
+          await app.close();
+          "

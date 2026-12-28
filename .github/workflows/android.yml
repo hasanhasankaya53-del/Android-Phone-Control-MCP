@@ -1,0 +1,131 @@
+name: Android APK
+
+on:
+  push:
+    branches: [termux]
+    paths:
+      - 'android/**'
+      - 'app/**'
+      - '**/*.gradle*'
+      - '**/AndroidManifest.xml'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [termux]
+    paths:
+      - 'android/**'
+      - 'app/**'
+      - '**/*.gradle*'
+      - '**/AndroidManifest.xml'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-source:
+    name: Check Android source
+    runs-on: ubuntu-latest
+    outputs:
+      has_android: ${{ steps.detect.outputs.has_android }}
+      project_dir: ${{ steps.detect.outputs.project_dir }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Android project
+        id: detect
+        run: |
+          set -euo pipefail
+          HAS=false
+          DIR=""
+          for candidate in android app .; do
+            if [ -f "$candidate/settings.gradle" ] || [ -f "$candidate/settings.gradle.kts" ] || \
+               [ -f "$candidate/build.gradle" ] || [ -f "$candidate/build.gradle.kts" ]; then
+              if find "$candidate" -name 'AndroidManifest.xml' 2>/dev/null | grep -q .; then
+                HAS=true
+                DIR="$candidate"
+                break
+              fi
+            fi
+          done
+          echo "has_android=$HAS" >> "$GITHUB_OUTPUT"
+          echo "project_dir=$DIR" >> "$GITHUB_OUTPUT"
+          if [ "$HAS" != true ]; then
+            {
+              echo "## Android kaynak kodu bulunamadı"
+              echo ""
+              echo "Bu depoda Gradle Android projesi yok. Sahte APK üretilmeyecek."
+              echo ""
+              echo "APK derlemesi için en az şunlar gerekli:"
+              echo "- settings.gradle veya settings.gradle.kts"
+              echo "- build.gradle / build.gradle.kts"
+              echo "- AndroidManifest.xml (genelde app/src/main/)"
+              echo "- Kotlin/Java kaynakları ve res/"
+              echo ""
+              echo "Önerilen dizin: android/ (ör. android/app/src/main/...)"
+              echo ""
+              echo "Kaynak eklendikten sonra bu workflow path filtresiyle otomatik çalışır;"
+              echo "veya Actions → Android APK → Run workflow ile tetiklenebilir."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing Android source — see job summary."
+          else
+            echo "Found Android project at: $DIR" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    name: Build APK
+    needs: check-source
+    if: needs.check-source.outputs.has_android == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ needs.check-source.outputs.project_dir }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+          else
+            echo "gradlew yok; sistem Gradle kullanılacak (wrapper önerilir)."
+          fi
+
+      - name: Build debug APK
+        run: |
+          if [ -f gradlew ]; then
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: |
+            **/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  skip-notice:
+    name: No APK (source missing)
+    needs: check-source
+    if: needs.check-source.outputs.has_android != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain skip
+        run: |
+          echo "Android kaynak kodu yok; APK derlenmedi ve artifact yüklenmedi."
+          echo "Sahte APK üretilmez."
+          exit 0
