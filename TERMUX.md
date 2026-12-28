@@ -1,12 +1,12 @@
 # Termux ile çalıştırma (Xiaomi Redmi 12C / Android 13 / ARM64)
 
-Sunucu telefonda Termux içinde çalışır; dışarıya Cloudflare tüneliyle HTTPS olarak açılır.  
-Sunucu yalnızca `127.0.0.1` dinler (güvenli yerel bağlama). Mevcut Android APK ve MCP sunucu kodu bozulmaz; Claude ve ChatGPT aynı güvenli OAuth + cihaz eşleştirme modeliyle bağlanır.
+Sunucu telefonda Termux içinde çalışır; dışarıya Cloudflare tüneliyle HTTPS açılır.  
+Sunucu yalnızca `127.0.0.1` dinler. Mevcut Android APK ve MCP sunucu kodu bozulmaz; Claude ve ChatGPT aynı OAuth + cihaz eşleştirme modeliyle bağlanır.
 
 ## Kurulum
 
-1. **F-Droid**'den Termux kurun (Play Store sürümünü kullanmayın).
-2. Termux'ta:
+1. **F-Droid** Termux kurun (Play Store kullanmayın).
+2. Termux’ta:
 ```bash
 pkg install -y git
 git clone -b termux https://github.com/hasanhasankaya53-del/Android-Phone-Control-MCP.git
@@ -14,80 +14,70 @@ cd Android-Phone-Control-MCP
 bash setup.sh
 bash start.sh
 ```
-Depo özelse `git clone` kullanıcı adı ve erişim anahtarı (token) ister.
 
-3. Ekrandaki adresi ve eşleştirme kodunu telefon uygulamasına girip **Eşleştir** deyin.
-4. Claude ve ChatGPT'ye `ADRES/mcp` ekleyin. Giriş kodları:
-```bash
-cat server/.env
-```
-Kodlar ekrandayken AI oturumunu kapalı tutun.
+3. Ekrandaki **eşleştirme kodunu** telefon uygulamasına girip Eşleştir deyin.
+4. Claude / ChatGPT’ye `ADRES/mcp` ekleyin. Giriş kodları: `cat server/.env`
 
-Telefon uygulamasının Termux'u engelleyen güncel APK'sını kullanın.
+### Komutlar
 
-### Hızlı komutlar
 | Komut | Açıklama |
 |-------|----------|
-| `bash setup.sh` | Paket + bağımlılık kurulumu, `.env` oluşturma |
-| `bash start.sh` | Geçici tünel veya kalıcı tünel ile başlat |
-| `bash start.sh local` | Tünelsiz, yalnızca yerel test |
-| `bash start.sh pair` | Kalıcı tünelde yeni eşleştirme kodu üret |
-| `bash stop.sh` | Sunucu + tüneli durdur, wake-lock bırak |
+| `bash setup.sh` | Paket + npm + `.env` |
+| `bash start.sh` | Geçici veya kalıcı tünel; her seferinde 10 dk tek kullanımlık eşleştirme kodu |
+| `bash start.sh local` | Tünelsiz yerel test |
+| `bash start.sh pair` | `start.sh` ile aynı (kalıcı tünelde de kod üretir) |
+| `bash stop.sh` | Sunucu + tünel durdur |
 
-## Geçici ve kalıcı adres
+## Eşleştirme (PAIR_CODE)
 
-- **Geçici (varsayılan):** `trycloudflare.com` adresi her başlatmada değişir. Telefonu yeniden eşleştirmeniz ve iki bağlayıcıyı yeniden eklemeniz gerekir. Cloudflare bunu yalnızca deneme için önerir.
-- **Kalıcı:** Cloudflare hesabı ve kendi alan adınız gerekir. Panelde bir tünel oluşturup hizmeti `http://127.0.0.1:3000` yapın; `server/.env` içine `PUBLIC_URL` ve `TUNNEL_TOKEN` yazın. İlk eşleştirme `bash start.sh pair`, sonrası `bash start.sh`.
+- Her `start.sh` (local hariç) **yeni, tek kullanımlık** kod üretir; ~10 dakika geçerlidir.
+- Bir kez kullanıldıktan sonra aynı süreçte tekrar kullanılamaz.
+- **Mevcut cihaz jetonu** (daha önce eşleşmiş telefon) sunucu yeniden başlasa bile geçerlidir; yeniden eşleştirme gerekmez.
+- Jeton kaybı veya yeni telefon: sunucuyu yeniden başlatın, yeni kodu kullanın.
+- Kod uzunluğu 32 hex karakter; sunucu tarafında tek kullanımlık + süre + rate limit ile korunur.
 
-## Güvenlik özeti
+## Geçici / kalıcı tünel
 
-- Sunucu `HOST=127.0.0.1` ile yalnızca yerel dinler; tünel dışarı açar.
-- Claude ve ChatGPT ayrı `CLAUDE_CODE` / `CHATGPT_CODE` ile OAuth girişi yapar.
-- Telefon ayrı, tek kullanımlık `PAIR_CODE` ile eşleşir (10 dk pencere).
-- Hassas metin (şifre, OTP, kart numarası benzeri) sunucu tarafında reddedilir.
-- Erişimi iptal: `.env` içinde `TOKEN_GENERATION` değerini artırıp yeniden başlatın.
-- `.env` dosyası `chmod 600` ile oluşturulur; git'e eklenmez.
+- **Geçici:** `TUNNEL_TOKEN` yok → trycloudflare adresi her start’ta değişir.
+- **Kalıcı:** `server/.env` içine `PUBLIC_URL=https://...` ve `TUNNEL_TOKEN=...` yazın. Cloudflare panelinde tünel hizmeti `http://127.0.0.1:3000` olmalı.
 
-## Uzaktan erişim şartları
+## Güvenlik
 
-- Geçerli sertifikalı HTTPS. Claude ve ChatGPT kendi bulutlarından bağlanır; `localhost` veya ev ağı adresi çalışmaz. Modemde port açmayın.
-- ChatGPT'de özel MCP desteği plana bağlıdır ve yazma işlemleri kısıtlı olabilir.
+- Dinleme: `HOST=127.0.0.1`
+- Claude / ChatGPT ayrı kodlar + OAuth
+- Telefon: tek kullanımlık PAIR_CODE
+- Hassas metin reddi (şifre, OTP, kart benzeri)
+- İptal: `TOKEN_GENERATION` artırıp yeniden başlatın
+- `.env` → `chmod 600`, git’e eklenmez
 
-## Uyku ve bağlantı kopması (Redmi / MIUI)
+## MIUI / uyku
 
-- `start.sh` wake-lock alır. Ayrıca:
-  - Ayarlar → Uygulamalar → Termux / Telefon Kontrol MCP → Pil tasarrufu = **Kısıtlama yok**
-  - Otomatik başlatma açık olsun
-  - Son uygulamalarda kilitleyin
-- Android 12+ arka plandaki alt süreçleri sonlandırabilir ("signal 9"). Wake-lock bunu garanti olarak engellemez.
-- Ekran kilitliyken ekran görüntüsü siyah gelebilir ve dokunma çalışmayabilir.
-- İnternet kesilirse telefon uygulaması yeniden dener; komutlar "çevrimdışı" veya zaman aşımı hatası verir. Sonucu bilinmeyen komutu tekrarlamadan önce ekran görüntüsü alın.
-- Sunucu kapanırsa mesajlar silinir. Tünel veya sunucu kapanırsa `bash start.sh` komutunu yeniden çalıştırın; telefon yeniden açılınca otomatik başlamaz.
+- start.sh wake-lock alır
+- Termux + uygulama: pil tasarrufu = Kısıtlama yok, otomatik başlatma açık, son uygulamalarda kilit
+- Ekran kilitliyken ekran görüntüsü siyah / dokunma çalışmayabilir
 
-## Yerel sağlık kontrolü
+## Sağlık kontrolü
 
 ```bash
-curl http://127.0.0.1:3000/health
-# Beklenen: {"ok":true}
+curl http://127.0.0.1:3000/health   # {"ok":true}
+# Tünel açıkken:
+curl https://SIZIN-ADRES/health
 ```
 
-Tünelsiz deneme: `bash start.sh local`  
-(Telefon uygulaması HTTPS istediği için bu modda bağlanamaz; sadece sunucu testi içindir.)
+## Test durumu
 
-## Test durumu (bu dal)
+**Sandbox / kod incelemesi ile doğrulanan:**
+- PAIR_CODE her non-local start’ta üretilir; 10 dk / tek kullanımlık mantık
+- Kalıcı tünelde yeniden başlatmada yeniden eşleştirme mümkün
+- Mevcut device token’ların generation/secret ile ayakta kalması
+- start.sh / stop.sh PID dosyası + pgrep yedek süreç yönetimi
+- /health endpoint
 
-**Yapılan / doğrulanan (sandbox / Linux x86_64):**
-- `setup.sh` / `start.sh` / `stop.sh` betik sözdizimi
-- `main.js` HOST=127.0.0.1 dinleme
-- `/health` endpoint'i kod incelemesi
-- OAuth + cihaz eşleştirme mantığı (mevcut app.js korunmuştur)
-
-**Gerçek cihazda (Xiaomi Redmi 12C, Android 13, ARM64) henüz test edilmedi:**
-- `pkg install nodejs-lts cloudflared` başarısı
-- Gerçek Cloudflare geçici / kalıcı tünel
+**Gerçek cihazda (Redmi 12C ARM64) henüz test edilmedi:**
+- `pkg install nodejs-lts cloudflared` (Termux paketleri)
+- Gerçek Cloudflare geçici ve kalıcı tünel
 - Telefon APK eşleştirme ve komut kuyruğu
-- Claude / ChatGPT MCP bağlantısı
-- MIUI pil kısıtlamaları ve wake-lock davranışı
-- Uzun süreli arka plan çalışması
+- Claude / ChatGPT bağlantısı
+- MIUI arka plan kısıtları
 
-Henüz gerçek cihazda doğrulanmamış özellikleri "çalışıyor" diye sunmayın. Önce `bash start.sh local` ile `/health` kontrolü yapın, sonra tünel + eşleştirme adımlarını deneyin.
+Önce `bash start.sh local` ile yerel `/health` doğrulayın; sonra tünel + eşleştirme deneyin.
