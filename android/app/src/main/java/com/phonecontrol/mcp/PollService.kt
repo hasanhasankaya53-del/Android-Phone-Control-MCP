@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -44,7 +45,7 @@ class PollService : Service() {
             return
         }
         val api = DeviceApi(base, token)
-        while (isActive) {
+        while (currentCoroutineContext().isActive) {
             try {
                 val status = ControlAccessibilityService.instance?.statusSnapshot()
                     ?: JSONObject().put("accessibility", false)
