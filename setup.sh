@@ -1,24 +1,54 @@
 #!/usr/bin/env bash
-# Termux (F-Droid sürümü) kurulumu. Tekrar çalıştırmak güvenlidir; mevcut .env korunur.
+# Termux (F-Droid sürümü) kurulumu — Xiaomi Redmi 12C / Android 13 / ARM64 uyumlu.
+# Tekrar çalıştırmak güvenlidir; mevcut server/.env korunur.
 set -euo pipefail
 cd "$(dirname "$0")"
-command -v pkg >/dev/null || { echo "Bu betik yalnızca Termux içindir."; exit 1; }
+
+command -v pkg >/dev/null || { echo "Bu betik yalnızca Termux (F-Droid) içindir. Play Store sürümünü kullanmayın."; exit 1; }
+
+echo "==> Paket listesi güncelleniyor..."
 pkg update -y
+
+echo "==> Gerekli paketler kuruluyor (nodejs-lts, cloudflared, curl, openssl-tool)..."
 pkg install -y nodejs-lts cloudflared curl openssl-tool
+
+echo "==> Node.js sürümü:"
+node -v
+npm -v
+
+echo "==> Sunucu bağımlılıkları yükleniyor..."
 (cd server && npm install --omit=dev --no-audit --no-fund)
+
 if [ ! -f server/.env ]; then
   umask 077
   cat > server/.env <<ENV
+# Güvenlik: Bu dosyayı asla paylaşmayın / git'e eklemeyin.
 SERVER_SECRET=$(openssl rand -hex 32)
 CLAUDE_CODE=$(openssl rand -hex 16)
 CHATGPT_CODE=$(openssl rand -hex 16)
 TOKEN_GENERATION=1
 PORT=3000
-# Kalıcı adres (isteğe bağlı, bkz. TERMUX.md):
+HOST=127.0.0.1
+# Kalıcı tünel (isteğe bağlı, bkz. TERMUX.md):
 # PUBLIC_URL=https://mcp.alanadiniz.com
 # TUNNEL_TOKEN=
 ENV
+  chmod 600 server/.env
+  echo "Yeni server/.env oluşturuldu (izinler 600)."
+else
+  echo "Mevcut server/.env korundu."
 fi
+
+# Betiklere çalıştırma izni
+chmod +x setup.sh start.sh stop.sh 2>/dev/null || true
+
 echo
-echo "Kurulum bitti. Başlatmak için: bash start.sh"
-echo "Bağlantı kodları server/.env içinde. Bu dosyayı paylaşmayın."
+echo "Kurulum bitti."
+echo "  Başlat:  bash start.sh"
+echo "  Durdur:  bash stop.sh"
+echo "  Kodlar:  cat server/.env"
+echo "Bu dosyayı (server/.env) paylaşmayın."
+echo
+echo "Not (Redmi / MIUI): Termux ve telefon kontrol uygulaması için"
+echo "  Ayarlar > Uygulamalar > Pil tasarrufu = Kısıtlama yok"
+echo "  Otomatik başlatma açık olsun; son uygulamalarda kilitleyin."
