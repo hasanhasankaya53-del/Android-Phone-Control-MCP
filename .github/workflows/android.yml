@@ -36,6 +36,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
-            echo "android/ altında Gradle projesi yok"
+            echo "android/ altinda Gradle projesi yok"
             exit 1
           fi
           gradle assembleDebug --no-daemon --stacktrace
