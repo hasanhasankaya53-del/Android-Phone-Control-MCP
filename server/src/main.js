@@ -11,4 +11,4 @@ const app = createApp({
   publicUrl, secret: env.SERVER_SECRET, claudeCode: env.CLAUDE_CODE, chatgptCode: env.CHATGPT_CODE,
   pairCode: env.PAIR_CODE, generation: env.TOKEN_GENERATION || '1',
 });
-createServer(toNodeHandler(app)).listen(Number(env.PORT || 3000), () => console.log(`Hazır: ${publicUrl}/mcp`));
+createServer(toNodeHandler(app)).listen(Number(env.PORT || 3000), env.HOST || '0.0.0.0', () => console.log(`Hazır: ${publicUrl}/mcp`));
