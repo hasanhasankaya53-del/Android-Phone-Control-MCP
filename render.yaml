@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: phone-control-mcp
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    envVars:
+      - { key: SERVER_SECRET, generateValue: true }
+      - { key: CLAUDE_CODE, sync: false }
+      - { key: CHATGPT_CODE, sync: false }
+      - { key: PAIR_CODE, sync: false }
+      - { key: TOKEN_GENERATION, value: "1" }
